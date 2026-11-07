@@ -5,8 +5,13 @@ import { getMapColor, calcBreaks, formatNumber, formatTaxa } from '../utils/form
 const PARANA_CENTER = [-24.89, -51.55]
 const PARANA_ZOOM = 7
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
+// Esri Light Gray Canvas (base + rótulos), sem API key
+const TILE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+const TILE_REF_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+const TILE_ATTR = 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+const TILE_MAX_NATIVE_ZOOM = 16
 
 function Legend({ breaks }) {
   const colors = ['#fff7ed', '#ffedd5', '#fed7aa', '#fdba74', '#fb923c', '#f97316', '#ea580c', '#c2410c', '#9a3412']
@@ -102,7 +107,12 @@ function MapChart({ geojson, dados, indicador = 'vitimas' }) {
         className="h-96 w-full rounded-xl"
         scrollWheelZoom={false}
       >
-        <TileLayer url={TILE_URL} attribution={TILE_ATTR} />
+        <TileLayer
+          url={TILE_URL}
+          attribution={TILE_ATTR}
+          maxNativeZoom={TILE_MAX_NATIVE_ZOOM}
+        />
+        <TileLayer url={TILE_REF_URL} maxNativeZoom={TILE_MAX_NATIVE_ZOOM} />
         <GeoJSON
           key={JSON.stringify(breaks)}
           data={geojson}
