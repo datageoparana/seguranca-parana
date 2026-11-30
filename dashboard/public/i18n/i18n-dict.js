@@ -102,7 +102,7 @@ window.__I18N__ = {
     },
     colofao: {
       kicker: "Sobre o projeto",
-      sectionTitle: "Um atlas público, independente.",
+      sectionTitle: "Um atlas público de dados do Paraná.",
       title: "Colofão",
       author: "Curadoria, arquitetura e design",
       maintainer: "Mantido por",
@@ -253,7 +253,7 @@ window.__I18N__ = {
     },
     colofao: {
       kicker: "About the project",
-      sectionTitle: "A public, independent atlas.",
+      sectionTitle: "A public data atlas of Paraná.",
       title: "Colophon",
       author: "Curation, architecture and design",
       maintainer: "Maintained by",
@@ -404,7 +404,7 @@ window.__I18N__ = {
     },
     colofao: {
       kicker: "Sobre el proyecto",
-      sectionTitle: "Un atlas público e independiente.",
+      sectionTitle: "Un atlas público de datos de Paraná.",
       title: "Colofón",
       author: "Curaduría, arquitectura y diseño",
       maintainer: "Mantenido por",
