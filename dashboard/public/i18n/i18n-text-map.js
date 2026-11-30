@@ -149,9 +149,6 @@ window.__I18N_TEXT_MAP__ = (function () {
     ["O Datageo Paraná reúne dez painéis interativos sobre preços, produção, crédito rural, comércio exterior, emprego, saúde, segurança e demografia no estado. Tudo é construído a partir de fontes oficiais: DERAL/SEAB, SIMA, BCB/SICOR, ComexStat/MDIC, RAIS/MTE, DATASUS/MS, SESP-PR e IBGE.",
       "Datageo Paraná gathers ten interactive dashboards on prices, production, rural credit, foreign trade, employment, health, public safety and demographics in the state. Everything is built from official sources: DERAL/SEAB, SIMA, BCB/SICOR, ComexStat/MDIC, RAIS/MTE, DATASUS/MS, SESP-PR and IBGE.",
       "Datageo Paraná reúne diez paneles interactivos sobre precios, producción, crédito rural, comercio exterior, empleo, salud, seguridad y demografía en el estado. Todo se construye a partir de fuentes oficiales: DERAL/SEAB, SIMA, BCB/SICOR, ComexStat/MDIC, RAIS/MTE, DATASUS/MS, SESP-PR e IBGE."],
-    ["Cada placa permite consulta por produto, região, município e período, com visualizações em mapas, gráficos e tabelas exportáveis. O projeto é gratuito, sem vínculo institucional, e mantém o código e a documentação abertos.",
-      "Each plate allows queries by product, region, municipality and period, with visualizations in maps, charts and exportable tables. The project is free, with no institutional affiliation, and keeps its code and documentation open.",
-      "Cada placa permite consulta por producto, región, municipio y período, con visualizaciones en mapas, gráficos y tablas exportables. El proyecto es gratuito, sin vínculo institucional, y mantiene el código y la documentación abiertos."],
     ["Documentação", "Documentation", "Documentación"],
     ["Arquitetura", "Architecture", "Arquitectura"],
     ["Referências", "References", "Referencias"],
@@ -170,9 +167,9 @@ window.__I18N_TEXT_MAP__ = (function () {
       "Diez placas con indicadores clave (KPIs) de precios, producción, crédito rural, comercio exterior, empleo, salud, seguridad y demografía de Paraná. Compuesto en Fraunces, IBM Plex Sans y JetBrains Mono."],
     ["Editor", "Editor", "Editor"],
     ["Catálogo", "Catalog", "Catálogo"],
-    ["Dados públicos · Sem vínculo institucional",
-      "Public data · No institutional affiliation",
-      "Datos públicos · Sin vínculo institucional"],
+    ["Dados públicos · IDR-Paraná · Governo do Paraná",
+      "Public data · IDR-Paraná · Government of Paraná",
+      "Datos públicos · IDR-Paraná · Gobierno de Paraná"],
     ["Curitiba · Paraná · Brasil", "Curitiba · Paraná · Brazil", "Curitiba · Paraná · Brasil"],
 
     // ── bug modal / report ────────────────────────────────────────────
@@ -488,9 +485,6 @@ window.__I18N_TEXT_MAP__ = (function () {
     ["Exportar dados filtrados em CSV",
       "Export filtered data as CSV",
       "Exportar datos filtrados en CSV"],
-    ["Desenvolvido por Avner Gomes",
-      "Developed by Avner Gomes",
-      "Desarrollado por Avner Gomes"],
 
     // ── precos-diarios / API panel ────────────────────────────────────
     ["API de Precos Agricolas", "Agricultural Price API", "API de Precios Agrícolas"],
@@ -673,7 +667,6 @@ window.__I18N_TEXT_MAP__ = (function () {
     ["Rolar para a direita", "Scroll right", "Desplazar a la derecha"],
     ["Rolar abas para a esquerda", "Scroll tabs left", "Desplazar pestañas a la izquierda"],
     ["Rolar abas para a direita", "Scroll tabs right", "Desplazar pestañas a la derecha"],
-    ["Portfolio", "Portfolio", "Portafolio"],
     ["Registros", "Records", "Registros"],
     ["Registros:", "Records:", "Registros:"],
     ["Periodo", "Period", "Período"],
@@ -1275,6 +1268,7 @@ window.__I18N_TEXT_MAP__ = (function () {
     // ── banner de convite ao hub (substituiu o referer gate) ─────────
     ["Este painel faz parte do ecossistema Datageo Paraná.", "This dashboard is part of the Datageo Paraná ecosystem.", "Este panel forma parte del ecosistema Datageo Paraná."],
     ["Conhecer o hub", "Visit the hub", "Conocer el hub"],
+    ["Plataforma em adoção pelo IDR-Paraná", "Platform being adopted by IDR-Paraná", "Plataforma en proceso de adopción por el IDR-Paraná"],
   ];
 
   var en = {}, es = {};

@@ -68,7 +68,7 @@
     <title>Segurança Paraná - Dashboard de Segurança Pública | DataGeo Paraná</title>
     <meta name="description" content="Painel interativo de indicadores de segurança pública do estado do Paraná. Dados abertos de criminalidade, violência letal, crimes patrimoniais e mais." />
     <meta name="keywords" content="segurança pública, paraná, criminalidade, violência, dados abertos, dashboard" />
-    <meta name="author" content="Avner Gomes" />
+    <meta name="author" content="IDR-Paraná" />
     <meta name="theme-color" content="#14110c" />
     <link rel="canonical" href="https://avnergomes.github.io/seguranca-parana/" />
     <meta property="og:title" content="Segurança Paraná - Dashboard de Segurança Pública" />
@@ -107,22 +107,6 @@
       }
     }
     </script>
-    <!-- JSON-LD: Person canonical reference (batch SEO) -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Person",
-      "@id": "https://avnergomes.github.io/portfolio/#person",
-      "name": "Avner Paes Gomes",
-      "alternateName": ["Avner Gomes"],
-      "url": "https://avnergomes.github.io/portfolio/",
-      "sameAs": [
-        "https://www.linkedin.com/in/avnergomes/",
-        "https://github.com/avnergomes",
-        "https://www.upwork.com/freelancers/avnergomes"
-      ]
-    }
-    </script>
   
     <!-- ATLAS-I18N-PANEL-V2 -->
     <link rel="stylesheet" href="./i18n/i18n-switcher.css" />
@@ -142,8 +126,26 @@
         .lang-fixed { top: 8px; right: 8px; }
       }
     </style>
+    <style>
+      .pr-gov-bar{background:#3f4e55;color:#fff;font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.06em}
+      .pr-gov-bar__inner{max-width:80rem;margin:0 auto;padding:0 1rem;min-height:40px;display:flex;align-items:center;justify-content:flex-start;gap:16px}
+      .pr-gov-bar a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;min-height:40px}
+      .pr-gov-bar__org{position:relative;padding-left:17px;text-transform:uppercase;opacity:.9}.pr-gov-bar__org::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:rgba(255,255,255,.4)}
+      .pr-gov-bar a:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+      .pr-gov-bar a:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+      .pr-gov-bar img{display:block;width:78px;height:21px}
+      @media (min-width:640px){.pr-gov-bar__inner{padding:0 1.5rem}}
+      @media (min-width:1024px){.pr-gov-bar__inner{padding:0 2rem}}
+      @media print{.pr-gov-bar{display:none}}
+    </style>
   </head>
   <body class="bg-neutral-50 font-sans text-dark-900 antialiased">
+    <div class="pr-gov-bar" role="complementary" aria-label="Barra institucional do Governo do Paraná">
+      <div class="pr-gov-bar__inner">
+        <a class="pr-gov-bar__marca" href="https://www.parana.pr.gov.br/" target="_blank" rel="noopener"><img src="/assets/gov/pr-gov-br.png" alt="Governo do Paraná" width="78" height="21" /></a>
+        <a class="pr-gov-bar__org" href="https://www.idrparana.pr.gov.br/" target="_blank" rel="noopener">IDR-Paraná</a>
+      </div>
+    </div>
     <div class="lang-fixed" data-i18n-switcher></div>
 
     <div id="root"></div>

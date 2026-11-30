@@ -476,7 +476,26 @@ function App() {
               </div>
             </div>
             <div className="space-y-3 flex flex-col items-start md:items-end">
-              <a href="https://github.com/avnergomes" target="_blank" rel="noopener noreferrer" className="text-xs text-dark-500 hover:text-alert-600">Desenvolvido por Avner Gomes</a>
+              <a
+                href="https://www.idrparana.pr.gov.br/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-col items-start md:items-end gap-1.5 group"
+                title="IDR-Paraná"
+              >
+                <span className="inline-flex rounded-md bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-black/5">
+                  <img
+                    src={`${import.meta.env.BASE_URL}assets/gov/idr-parana.webp`}
+                    alt="IDR-Paraná"
+                    width={124}
+                    height={36}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-9 w-auto"
+                  />
+                </span>
+                <span className="text-[10px] opacity-80 group-hover:opacity-100 transition-opacity">Plataforma em adoção pelo IDR-Paraná</span>
+              </a>
             </div>
           </div>
           <div className="mt-6 pt-4 border-t border-alert-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] text-dark-400">
