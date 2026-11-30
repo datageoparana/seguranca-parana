@@ -22,5 +22,5 @@
 - SESP-PR (Secretaria de Estado da Segurança Pública do Paraná) Paraná dashboard — Segurança Paraná
 
 ## Optional
-- [Sitemap](https://avnergomes.github.io/seguranca-parana/sitemap.xml)
+- [Sitemap](https://datageoparana.github.io/seguranca-parana/sitemap.xml)
 - [Parent hub: DataGeo Paraná](https://datageoparana.github.io/)

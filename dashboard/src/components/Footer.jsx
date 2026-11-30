@@ -59,7 +59,7 @@ function Footer() {
             </h3>
             <div className="flex flex-wrap gap-1.5">
               <a
-                href="https://avnergomes.github.io/vbp-parana/"
+                href="https://datageoparana.github.io/vbp-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -67,7 +67,7 @@ function Footer() {
                 VBP Parana
               </a>
               <a
-                href="https://avnergomes.github.io/precos-diarios/"
+                href="https://datageoparana.github.io/precos-diarios/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -75,7 +75,7 @@ function Footer() {
                 Precos Diarios
               </a>
               <a
-                href="https://avnergomes.github.io/precos-florestais/"
+                href="https://datageoparana.github.io/precos-florestais/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -83,7 +83,7 @@ function Footer() {
                 Precos Florestais
               </a>
               <a
-                href="https://avnergomes.github.io/precos-de-terras/"
+                href="https://datageoparana.github.io/precos-de-terras/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -91,7 +91,7 @@ function Footer() {
                 Precos de Terras
               </a>
               <a
-                href="https://avnergomes.github.io/comexstat-parana/"
+                href="https://datageoparana.github.io/comexstat-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -99,7 +99,7 @@ function Footer() {
                 ComexStat Parana
               </a>
               <a
-                href="https://avnergomes.github.io/emprego-agro-parana/"
+                href="https://datageoparana.github.io/emprego-agro-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -107,7 +107,7 @@ function Footer() {
                 Emprego Agro
               </a>
               <a
-                href="https://avnergomes.github.io/censo-parana/"
+                href="https://datageoparana.github.io/censo-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -115,7 +115,7 @@ function Footer() {
                 Censo Parana
               </a>
               <a
-                href="https://avnergomes.github.io/credito-rural-parana/"
+                href="https://datageoparana.github.io/credito-rural-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"
@@ -123,7 +123,7 @@ function Footer() {
                 Credito Rural
               </a>
               <a
-                href="https://avnergomes.github.io/saude-parana/"
+                href="https://datageoparana.github.io/saude-parana/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-2.5 py-1 text-[10px] rounded-full border border-slate-200 bg-white/70 text-slate-600 hover:text-alert-600 hover:border-alert-300 transition-colors"

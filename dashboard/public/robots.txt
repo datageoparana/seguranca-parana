@@ -49,4 +49,4 @@ Allow: /
 User-agent: MistralAI-User
 Allow: /
 
-Sitemap: https://avnergomes.github.io/seguranca-parana/sitemap.xml
+Sitemap: https://datageoparana.github.io/seguranca-parana/sitemap.xml
