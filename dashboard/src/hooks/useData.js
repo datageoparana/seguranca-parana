@@ -95,7 +95,11 @@ export function useData() {
         setRaw({ crim, vl, pat, vitSexo, drug, serie, atlas, geoMap, meta })
         const anos = [...new Set(crim.map(r => r.ano))].sort((a, b) => a - b)
         if (anos.length > 0) {
-          setFiltrosState(f => ({ ...f, anoInicio: anos[0], anoFim: anos[anos.length - 1] }))
+          // Ano corrente vem parcial (SINESP publica mes a mes): o padrao e o
+          // ultimo ano completo, para os KPIs nao compararem 10 meses com 12.
+          const completo = meta?.ultimo_ano_completo
+          const anoFim = anos.includes(completo) ? completo : anos[anos.length - 1]
+          setFiltrosState(f => ({ ...f, anoInicio: anos[0], anoFim }))
         }
       } catch (e) {
         if (!cancelled) setErro(e.message)

@@ -3,11 +3,11 @@
 download_data.py - Downloads raw data from all 6 sources for Segurança Paraná.
 
 Sources:
-  1. SINESP/MJ (XLSX municipal + UF) — resolved via CKAN API
+  1. SINESP VDE/MJ (yearly national XLSX, Paraná extracted to CSV) [required]
   2. IPARDES (delegates to scrape_ipardes.py)
   3. Atlas da Violência / IPEA
-  4. SESP-PR / CAPE (PDF catalog 2007-2025)
-  5. IBGE SIDRA population
+  4. SESP-PR / CAPE (PDF catalog 2007-2025, only with --with-sesp-pdfs)
+  5. IBGE SIDRA population [required]
   6. Base dos Dados / FBSP
 """
 
@@ -22,7 +22,10 @@ import time
 from dataclasses import dataclass
 from email.utils import formatdate, parsedate_to_datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 import requests
 
@@ -207,106 +210,122 @@ def _safe_download(
     force: bool = True,
     timeout: int = 120,
 ) -> DownloadResult:
-    """Wrapper around _download that catches errors and returns a result."""
-    try:
-        status = _download(url, dest, force=force, timeout=timeout)
-        return DownloadResult(source=source, file=dest.name, status=status)
-    except Exception as exc:
-        logger.error("  [FAIL] %s: %s", dest.name, exc)
-        return DownloadResult(source=source, file=dest.name, status="fail")
+    """Wrapper around _download that retries the whole transfer and returns a result.
 
-
-# ---------------------------------------------------------------------------
-# 1. SINESP / Ministério da Justiça  — dynamic CKAN resolution
-# ---------------------------------------------------------------------------
-
-CKAN_API_URL = "https://dados.mj.gov.br/api/3/action/package_show"
-CKAN_DATASET_ID = "sistema-nacional-de-estatisticas-de-seguranca-publica"
-
-# Patterns to identify the two SINESP resources by name
-_SINESP_MUNIC_PATTERNS = ("municip", "munic")
-_SINESP_UF_PATTERNS = ("uf",)
-
-# Hardcoded fallback URLs — used when the CKAN API is unreachable
-_SINESP_FALLBACK_URLS: dict[str, str] = {
-    "indicadores_municipios.xlsx": (
-        "https://dados.mj.gov.br/dataset/"
-        "210b9ae2-21fc-4986-89c6-2006eb4db247/resource/"
-        "03af7ce2-174e-4886-89c5-4ad97e684c8b/download/"
-        "indicadoressegurancapublicamunic1702to202312.xlsx"
-    ),
-    "indicadores_uf.xlsx": (
-        "https://dados.mj.gov.br/dataset/"
-        "210b9ae2-21fc-4986-89c6-2006eb4db247/resource/"
-        "fecee826-73de-4871-a33e-cb014e1540c0/download/"
-        "indicadoressegurancapublicauf.xlsx"
-    ),
-}
-
-
-def _resolve_sinesp_urls() -> dict[str, str]:
-    """Query the CKAN API to resolve current SINESP download URLs.
-
-    Returns a dict mapping local filename -> download URL.
+    _request_with_retry only covers opening the connection; a body cut off
+    mid-stream (IncompleteRead, size mismatch) is retried here.
     """
-    logger.info("  Querying CKAN API for SINESP resources...")
-    resp = _request_with_retry(
-        "GET",
-        CKAN_API_URL,
-        timeout=30,
-        headers={"Accept": "application/json"},
-        params={"id": CKAN_DATASET_ID},
-    )
-    data = resp.json()
+    last_exc: Exception | None = None
+    for attempt in range(_MAX_RETRIES):
+        try:
+            status = _download(url, dest, force=force, timeout=timeout)
+            return DownloadResult(source=source, file=dest.name, status=status)
+        except Exception as exc:
+            last_exc = exc
+            if attempt < _MAX_RETRIES - 1:
+                logger.warning(
+                    "  Transfer %d/%d of %s failed: %s — retrying",
+                    attempt + 1, _MAX_RETRIES, dest.name, str(exc)[:160],
+                )
+                time.sleep(_BACKOFF_SECONDS[attempt])
+    logger.error("  [FAIL] %s: %s", dest.name, last_exc)
+    return DownloadResult(source=source, file=dest.name, status="fail")
 
-    if not data.get("success"):
-        raise RuntimeError(f"CKAN API returned success=false: {data}")
 
-    resources = data["result"]["resources"]
-    xlsx_resources = [r for r in resources if r.get("format", "").upper() == "XLSX"]
+# ---------------------------------------------------------------------------
+# 1. SINESP VDE / Ministério da Justiça  — one XLSX per year (all UFs)
+# ---------------------------------------------------------------------------
+# dados.mj.gov.br (CKAN) saiu do ar em 2026; o MJ publica agora a base do
+# SINESP VDE em gov.br, um arquivo por ano (2015 em diante), com todos os
+# municípios do país. Baixamos cada ano para um diretório temporário,
+# extraímos só o Paraná e gravamos um CSV compacto (data/raw/sinesp/vde_pr.csv),
+# que é o que o preprocess lê. O XLSX nacional (~25 MB/ano) não é versionado.
 
-    urls: dict[str, str] = {}
+VDE_URL_TEMPLATE = (
+    "https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/"
+    "estatistica/download/dnsp-base-de-dados/bancovde-{ano}.xlsx/@@download/file"
+)
+VDE_FIRST_YEAR = 2015
+VDE_PR_CSV = RAW_DIR / "sinesp" / "vde_pr.csv"
+VDE_COLUMNS = (
+    "uf", "municipio", "evento", "data_referencia", "agente", "arma",
+    "faixa_etaria", "feminino", "masculino", "nao_informado",
+    "total_vitima", "total", "total_peso", "abrangencia",
+)
+VDE_VALUE_COLUMNS = ("feminino", "masculino", "nao_informado", "total_vitima", "total")
+VDE_KEEP_COLUMNS = tuple(c for c in VDE_COLUMNS if c not in ("uf", "total_peso"))
 
-    for res in xlsx_resources:
-        name_lower = res.get("name", "").lower()
-        url = res.get("url", "")
-        if not url:
-            continue
 
-        if any(pat in name_lower for pat in _SINESP_MUNIC_PATTERNS):
-            urls["indicadores_municipios.xlsx"] = url
-        elif any(pat in name_lower for pat in _SINESP_UF_PATTERNS):
-            urls["indicadores_uf.xlsx"] = url
+def _extract_vde_pr(xlsx: Path) -> "pd.DataFrame":
+    """Read one national VDE workbook and return only Paraná rows."""
+    import pandas as pd
 
-    if len(urls) < 2:
-        logger.warning(
-            "  CKAN returned %d XLSX resources (expected 2). Found: %s",
-            len(urls),
-            list(urls.keys()),
-        )
-
-    return urls
+    df = pd.read_excel(xlsx, engine="calamine")
+    missing = [c for c in VDE_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(f"{xlsx.name}: colunas ausentes no VDE: {missing}")
+    pr = df[df["uf"].astype(str).str.strip().str.upper() == "PR"]
+    if pr.empty:
+        raise ValueError(f"{xlsx.name}: nenhuma linha do PR")
+    # A grade do VDE traz uma linha por município x evento x mês mesmo
+    # quando tudo é zero; guardamos só linhas com valor (o preprocess
+    # recompõe os zeros), o que reduz o CSV versionado em ~85%.
+    valores = pr[list(VDE_VALUE_COLUMNS)].fillna(0)
+    pr = pr[(valores != 0).any(axis=1)]
+    return pr.loc[:, list(VDE_KEEP_COLUMNS)]
 
 
 def download_sinesp(force: bool = True) -> DownloadSummary:
-    logger.info("\n=== 1. SINESP / MJ ===")
-    dest_dir = RAW_DIR / "sinesp"
+    """Download every VDE year and consolidate Paraná rows into one CSV."""
+    import tempfile
+    from datetime import date
+
+    import pandas as pd
+
+    logger.info("\n=== 1. SINESP VDE / MJ ===")
     summary = DownloadSummary()
+    frames: list[pd.DataFrame] = []
+    last_year = date.today().year
 
-    try:
-        sinesp_urls = _resolve_sinesp_urls()
-    except Exception as exc:
-        logger.warning(
-            "  CKAN API failed (%s) — falling back to hardcoded URLs", exc
-        )
-        sinesp_urls = _SINESP_FALLBACK_URLS
+    with tempfile.TemporaryDirectory() as tmp:
+        for ano in range(VDE_FIRST_YEAR, last_year + 1):
+            dest = Path(tmp) / f"bancovde-{ano}.xlsx"
+            result = _safe_download(
+                VDE_URL_TEMPLATE.format(ano=ano), dest,
+                source="sinesp", force=True, timeout=300,
+            )
+            # O arquivo do ano corrente pode ainda não existir em janeiro.
+            if result.status != "ok" and ano == last_year:
+                logger.warning("  VDE %d ainda não publicado — ignorando", ano)
+                continue
+            summary = summary.add(result)
+            if result.status != "ok":
+                continue
+            try:
+                pr = _extract_vde_pr(dest)
+            except Exception as exc:
+                logger.error("  [FAIL] VDE %d: %s", ano, exc)
+                summary = summary.add(
+                    DownloadResult(source="sinesp", file=dest.name, status="fail")
+                )
+                continue
+            logger.info("         -> PR %d: %d linhas", ano, len(pr))
+            frames.append(pr)
 
-    for fname, url in sinesp_urls.items():
-        result = _safe_download(
-            url, dest_dir / fname, source="sinesp", force=force
-        )
-        summary = summary.add(result)
+    if summary.fail > 0 or not frames:
+        logger.error("  VDE incompleto — vde_pr.csv NÃO foi sobrescrito")
+        return summary
 
+    out = pd.concat(frames, ignore_index=True)
+    out["data_referencia"] = pd.to_datetime(out["data_referencia"]).dt.strftime("%Y-%m-%d")
+    out = out.sort_values(["data_referencia", "municipio", "evento", "abrangencia"], kind="stable")
+    VDE_PR_CSV.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(VDE_PR_CSV, index=False, encoding="utf-8")
+    logger.info(
+        "  [OK] %s: %d linhas, %s a %s",
+        VDE_PR_CSV.name, len(out),
+        out["data_referencia"].min(), out["data_referencia"].max(),
+    )
     return summary
 
 
@@ -455,11 +474,10 @@ def download_sesp_pr(force: bool = True) -> DownloadSummary:
 SIDRA_URL = (
     "https://apisidra.ibge.gov.br/values"
     "/t/6579"            # Table 6579 – population estimates
-    "/n6/all"            # all municipalities
+    "/n6/in%20n3%2041"   # municipalities of Paraná only (n6/all returns 400)
     "/v/9324"            # estimated population
     "/p/all"             # all periods
-    "/d/v9324%200"       # no decimals
-    "/f/n"               # header = n
+    "/f/c"               # codes: D1C = cod_ibge, D3C = year
 )
 
 
@@ -537,7 +555,21 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "If-Modified-Since to skip fresh files."
         ),
     )
+    parser.add_argument(
+        "--with-sesp-pdfs",
+        action="store_true",
+        default=False,
+        help=(
+            "Also download the SESP-PR/CAPE PDF catalog (not used by the "
+            "dashboard; the site often refuses connections from abroad)."
+        ),
+    )
     return parser.parse_args(argv)
+
+
+# Fontes que alimentam o painel: falha nelas derruba o job.
+# As demais são complementares e só geram aviso.
+REQUIRED_SOURCES = frozenset({"sinesp", "ibge"})
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -557,14 +589,16 @@ def main(argv: list[str] | None = None) -> None:
 
     # Accumulate results immutably
     summary = DownloadSummary()
-    for download_fn in (
+    steps = [
         lambda: download_sinesp(force=force),
         download_ipardes,
         lambda: download_atlas(force=force),
-        lambda: download_sesp_pr(force=force),
         lambda: download_ibge(force=force),
         download_basedosdados,
-    ):
+    ]
+    if args.with_sesp_pdfs:
+        steps.append(lambda: download_sesp_pr(force=force))
+    for download_fn in steps:
         partial = download_fn()
         for r in partial.results:
             summary = summary.add(r)
@@ -575,13 +609,16 @@ def main(argv: list[str] | None = None) -> None:
     logger.info("  Skip : %d", summary.skip)
     logger.info("  Fail : %d", summary.fail)
 
-    if summary.fail > 0:
-        logger.error("Failed downloads:")
-        for r in summary.results:
-            if r.status == "fail":
-                logger.error("  - [%s] %s", r.source, r.file)
-        # Falhar o job: antes o pipeline saia com exit 0 mesmo com falhas
-        # e os dados ficavam congelados sem ninguem perceber.
+    failed = [r for r in summary.results if r.status == "fail"]
+    optional = [r for r in failed if r.source not in REQUIRED_SOURCES]
+    required = [r for r in failed if r.source in REQUIRED_SOURCES]
+    for r in optional:
+        logger.warning("  - [%s] %s (opcional, painel não depende)", r.source, r.file)
+    if required:
+        logger.error("Failed required downloads:")
+        for r in required:
+            logger.error("  - [%s] %s", r.source, r.file)
+        # Falhar o job: dados do painel não podem congelar em silêncio.
         logger.info("=== Done (with failures) ===")
         sys.exit(1)
 

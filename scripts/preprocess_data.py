@@ -2,8 +2,8 @@
 """
 preprocess_data.py - ETL pipeline for Segurança Paraná dashboard.
 
-Reads raw SINESP XLSX files (municipal + UF) and produces compact JSON
-files consumed by the frontend.
+Reads the Paraná extract of SINESP VDE (data/raw/sinesp/vde_pr.csv) and
+produces compact JSON files consumed by the frontend.
 
 Output files (all in data/processed/):
   - criminalidade.json    (municipal vitimas data)
@@ -18,8 +18,8 @@ Output files (all in data/processed/):
 
 import json
 import logging
-import shutil
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -37,8 +37,10 @@ OUT_DIR = BASE_DIR / "dashboard" / "public" / "data"
 IBGE_POP_JSON = RAW_DIR / "ibge" / "populacao_municipios.json"
 IBGE_POP_CSV = RAW_DIR / "ibge" / "populacao_estimada_pr.csv"
 IBGE_SIDRA_URL = (
-    "https://apisidra.ibge.gov.br/values/t/6579/n6/in%20n3%2041/v/9324/p/all/f/n"
+    "https://apisidra.ibge.gov.br/values/t/6579/n6/in%20n3%2041/v/9324/p/all/f/c"
 )
+VDE_PR_CSV = RAW_DIR / "sinesp" / "vde_pr.csv"
+IBGE_MUNICIPIOS_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/41/municipios"
 
 # Portuguese month names -> month number
 MES_PT: dict[str, int] = {
@@ -73,6 +75,7 @@ CRIMES_PATRIMONIO = {
 
 CRIMES_SEXUAL = {
     "Estupro",
+    "Estupro de vulnerável",
 }
 
 
@@ -91,22 +94,24 @@ def _load_population_from_json(path: Path) -> tuple[dict[int, dict[int, int]], s
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
 
-    pop: dict[int, dict[int, int]] = {}
-    # SIDRA JSON: first row is header, subsequent rows are data
-    for entry in raw[1:] if isinstance(raw, list) and len(raw) > 1 else raw:
-        try:
-            cod_str = str(entry.get("D3C", entry.get("cod_ibge", "")))
-            year_str = str(entry.get("D4C", entry.get("ano", "")))
-            val_str = str(entry.get("V", entry.get("populacao", "0")))
-            cod = int(cod_str)
-            year = int(year_str)
-            val = int(float(val_str))
-            pop.setdefault(cod, {})[year] = val
-        except (ValueError, TypeError):
-            continue
-
+    pop = _parse_sidra(raw)
     logger.info("Loaded population for %d municipalities from JSON", len(pop))
     return pop, "ibge_sidra_json_local"
+
+
+def _parse_sidra(raw: Any) -> dict[int, dict[int, int]]:
+    """Parse a SIDRA /f/c response: D1C = cod_ibge, D3C = year, V = value."""
+    pop: dict[int, dict[int, int]] = {}
+    rows = raw[1:] if isinstance(raw, list) else []
+    for entry in rows:
+        try:
+            cod = int(entry["D1C"])
+            year = int(entry["D3C"])
+            val = int(float(entry["V"]))
+        except (KeyError, ValueError, TypeError):
+            continue  # header row, "..." or "-" values
+        pop.setdefault(cod, {})[year] = val
+    return pop
 
 
 def _load_population_from_csv(path: Path) -> tuple[dict[int, dict[int, int]], str]:
@@ -149,16 +154,7 @@ def _fetch_population_from_api() -> tuple[dict[int, dict[int, int]], str]:
         logger.warning("IBGE SIDRA API request failed: %s", exc)
         return {}, "ibge_sidra_api_failed"
 
-    pop: dict[int, dict[int, int]] = {}
-    for entry in raw[1:] if isinstance(raw, list) and len(raw) > 1 else raw:
-        try:
-            cod = int(entry.get("D3C", ""))
-            year = int(entry.get("D4C", ""))
-            val = int(float(entry.get("V", "0")))
-            pop.setdefault(cod, {})[year] = val
-        except (ValueError, TypeError):
-            continue
-
+    pop = _parse_sidra(raw)
     logger.info("Fetched population for %d municipalities from API", len(pop))
     return pop, "ibge_sidra_api"
 
@@ -230,179 +226,115 @@ def _save_json(data: Any, name: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Municipal data  (SINESP municipios.xlsx, sheet 'PR')
+# SINESP VDE (data/raw/sinesp/vde_pr.csv, gerado por download_data.py)
 # ---------------------------------------------------------------------------
+# Uma linha por município x evento x mês (x agente/arma/faixa etária em
+# alguns eventos). Eventos de vítima trazem total_vitima e a quebra por sexo;
+# eventos de ocorrência trazem total. Usamos só abrangência "Estadual"
+# (polícias civil/militar do PR); PF e PRF entram em eventos à parte.
 
-def load_municipios() -> pd.DataFrame:
-    """
-    Load SINESP municipal data for Paraná.
+SEM_MUNICIPIO = "NÃO INFORMADO"
+EVENTO_MUNICIPAL = "Homicídio doloso"
+EVENTOS_VITIMA_SEXO = (
+    "Homicídio doloso",
+    "Lesão corporal seguida de morte",
+    "Roubo seguido de morte (latrocínio)",
+)
+SEXO_COLS = {"feminino": "Feminino", "masculino": "Masculino", "nao_informado": "Sexo NI"}
 
-    The XLSX has one tab per state. Columns have CP1252 encoding artefacts
-    so we use POSITIONAL renaming instead of matching column names.
 
-    Positional columns:
-      0: cod_ibge (int)
-      1: municipio (str)
-      2: uf (str)
-      3: regiao (str)
-      4: mes_ano (datetime)
-      5: vitimas (int)
+def _norm_nome(nome: str) -> str:
+    """Upper-case, accent-free, punctuation-free municipality key."""
+    sem_acento = "".join(
+        c for c in unicodedata.normalize("NFKD", str(nome)) if not unicodedata.combining(c)
+    )
+    return " ".join(sem_acento.upper().replace("'", " ").replace("-", " ").split())
 
-    Range: 2018-2022, 399 municipalities, monthly.
-    No per-crime-type breakdown (only total vitimas).
-    """
-    path = RAW_DIR / "sinesp" / "indicadores_municipios.xlsx"
-    if not path.exists():
-        logger.warning("%s not found - run download_data.py first", path)
+
+# Grafias do VDE que diferem do IBGE (chave normalizada -> chave IBGE).
+_ALIAS_MUNICIPIOS: dict[str, str] = {}
+
+
+def load_vde() -> pd.DataFrame:
+    """Load the Paraná extract of SINESP VDE with typed columns."""
+    if not VDE_PR_CSV.exists():
+        logger.warning("%s not found - run download_data.py first", VDE_PR_CSV)
         return pd.DataFrame()
+    df = pd.read_csv(VDE_PR_CSV, encoding="utf-8", low_memory=False)
+    df = df[df["abrangencia"] == "Estadual"].copy()
+    df["data_referencia"] = pd.to_datetime(df["data_referencia"])
+    df["ano"] = df["data_referencia"].dt.year
+    df["mes"] = df["data_referencia"].dt.month
+    for col in ("feminino", "masculino", "nao_informado", "total_vitima", "total"):
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int)
+    df["valor"] = df["total_vitima"] + df["total"]
+    logger.info(
+        "VDE: %d rows, %d events, %s a %s",
+        len(df), df["evento"].nunique(),
+        df["data_referencia"].min().date(), df["data_referencia"].max().date(),
+    )
+    return df
 
-    logger.info("Reading %s sheet='PR' ...", path.name)
-    df = pd.read_excel(path, sheet_name="PR")
 
-    # Positional rename (safe against encoding issues)
-    cols = list(df.columns)
-    rename_map = {
-        cols[0]: "cod_ibge",
-        cols[1]: "municipio",
-        cols[2]: "uf",
-        cols[3]: "regiao",
-        cols[4]: "mes_ano",
-        cols[5]: "vitimas",
-    }
-    df = df.rename(columns=rename_map)
-
-    df["cod_ibge"] = pd.to_numeric(df["cod_ibge"], errors="coerce").astype("Int64")
-    df["vitimas"] = pd.to_numeric(df["vitimas"], errors="coerce").fillna(0).astype(int)
-    df["mes_ano"] = pd.to_datetime(df["mes_ano"], errors="coerce")
-    df["ano"] = df["mes_ano"].dt.year
-    df["mes"] = df["mes_ano"].dt.month
-
-    df = df.dropna(subset=["cod_ibge", "mes_ano"])
+def load_municipios(vde: pd.DataFrame, ibge_municipios: list[dict]) -> pd.DataFrame:
+    """Monthly homicide victims per municipality (cod_ibge, municipio, ano, mes, vitimas)."""
+    if vde.empty:
+        return pd.DataFrame()
+    codes = {_norm_nome(m["municipio"]): int(m["cod_ibge"]) for m in ibge_municipios}
+    nomes = {int(m["cod_ibge"]): m["municipio"] for m in ibge_municipios}
+    df = vde[(vde["evento"] == EVENTO_MUNICIPAL) & (vde["municipio"] != SEM_MUNICIPIO)]
+    df = df.groupby(["municipio", "ano", "mes"], as_index=False)["total_vitima"].sum()
+    chave = df["municipio"].map(_norm_nome)
+    df["cod_ibge"] = chave.map(lambda k: codes.get(_ALIAS_MUNICIPIOS.get(k, k)))
+    sem_codigo = sorted(df.loc[df["cod_ibge"].isna(), "municipio"].unique())
+    if sem_codigo:
+        raise ValueError(f"Municípios do VDE sem código IBGE: {sem_codigo}")
+    df = df.rename(columns={"total_vitima": "vitimas"})
+    df["cod_ibge"] = df["cod_ibge"].astype(int)
+    # O CSV só guarda linhas com valor: recompõe a grade completa
+    # (399 municípios x todos os meses publicados) com zero.
+    meses = vde[["ano", "mes"]].drop_duplicates()
+    grade = meses.merge(pd.DataFrame({"cod_ibge": sorted(nomes)}), how="cross")
+    df = grade.merge(df[["cod_ibge", "ano", "mes", "vitimas"]], how="left",
+                     on=["cod_ibge", "ano", "mes"])
+    df["vitimas"] = df["vitimas"].fillna(0).astype(int)
+    df["municipio"] = df["cod_ibge"].map(nomes)  # grafia oficial do IBGE
     logger.info(
         "%d rows, %d municipalities, %d-%d",
-        len(df), df["cod_ibge"].nunique(),
-        df["ano"].min(), df["ano"].max(),
+        len(df), df["cod_ibge"].nunique(), df["ano"].min(), df["ano"].max(),
     )
-    return df
+    return df.sort_values(["ano", "mes", "cod_ibge"]).reset_index(drop=True)
 
 
-# ---------------------------------------------------------------------------
-# UF-level data  (SINESP uf.xlsx, sheet 'Ocorrências')
-# ---------------------------------------------------------------------------
+def load_uf(vde: pd.DataFrame) -> pd.DataFrame:
+    """State totals by crime type and month (tipo_crime, ano, mes_num, ocorrencias).
 
-def load_uf() -> pd.DataFrame:
+    Victim events count victims, occurrence events count occurrences; the
+    'NÃO INFORMADO' municipality is included so the state total is complete.
     """
-    Load SINESP UF-level data (state-level by crime type).
-
-    Sheet: 'Ocorrências'
-    Positional columns:
-      0: uf (str)
-      1: tipo_crime (str)
-      2: ano (int)
-      3: mes (str - Portuguese text)
-      4: ocorrencias (int)
-
-    9 crime types, range 2015-2022, monthly.
-    """
-    path = RAW_DIR / "sinesp" / "indicadores_uf.xlsx"
-    if not path.exists():
-        logger.warning("%s not found - run download_data.py first", path)
+    if vde.empty:
         return pd.DataFrame()
-
-    logger.info("Reading %s sheet='Ocorrências' ...", path.name)
-    df = pd.read_excel(path, sheet_name="Ocorrências")
-
-    cols = list(df.columns)
-    rename_map = {
-        cols[0]: "uf",
-        cols[1]: "tipo_crime",
-        cols[2]: "ano",
-        cols[3]: "mes",
-        cols[4]: "ocorrencias",
-    }
-    df = df.rename(columns=rename_map)
-
-    # Filter Paraná only
-    df = df[df["uf"].str.strip().str.upper() == "PARANÁ"].copy()
-
-    # Convert month names to numbers
-    df["mes_num"] = (
-        df["mes"]
-        .str.strip()
-        .str.lower()
-        .map(MES_PT)
-    )
-
-    df["ano"] = pd.to_numeric(df["ano"], errors="coerce").astype("Int64")
-    df["ocorrencias"] = pd.to_numeric(df["ocorrencias"], errors="coerce").fillna(0).astype(int)
-
-    df = df.dropna(subset=["ano", "mes_num"])
-    df["mes_num"] = df["mes_num"].astype(int)
-
+    tipos = CRIMES_LETAIS | CRIMES_PATRIMONIO | CRIMES_SEXUAL
+    df = vde[vde["evento"].isin(tipos)]
+    df = df.groupby(["evento", "ano", "mes"], as_index=False)["valor"].sum()
+    df = df.rename(columns={"evento": "tipo_crime", "mes": "mes_num", "valor": "ocorrencias"})
     logger.info(
         "%d rows, %d crime types, %d-%d",
-        len(df), df["tipo_crime"].nunique(),
-        df["ano"].min(), df["ano"].max(),
+        len(df), df["tipo_crime"].nunique(), df["ano"].min(), df["ano"].max(),
     )
     return df
 
 
-# ---------------------------------------------------------------------------
-# UF-level victims by sex  (SINESP uf.xlsx, sheet 'Vítimas')
-# ---------------------------------------------------------------------------
-
-def load_uf_vitimas() -> pd.DataFrame:
-    """
-    Load SINESP UF-level victim data with sex breakdown.
-
-    Sheet: 'Vítimas'
-    Positional columns:
-      0: uf (str)
-      1: tipo_crime (str)
-      2: ano (int)
-      3: mes (str - Portuguese text)
-      4: sexo (str - Feminino/Masculino/Sexo NI)
-      5: vitimas (int)
-
-    3 crime types (homicídio doloso, lesão corporal seguida de morte,
-    latrocínio), range 2015-2022, monthly.
-    """
-    path = RAW_DIR / "sinesp" / "indicadores_uf.xlsx"
-    if not path.exists():
+def load_uf_vitimas(vde: pd.DataFrame) -> pd.DataFrame:
+    """State victims by sex (tipo_crime, ano, mes_num, sexo, vitimas)."""
+    if vde.empty:
         return pd.DataFrame()
-
-    logger.info("Reading %s sheet='Vítimas' ...", path.name)
-    try:
-        df = pd.read_excel(path, sheet_name="Vítimas")
-    except Exception:
-        # Sheet name may have encoding issues
-        df = pd.read_excel(path, sheet_name=1)
-
-    cols = list(df.columns)
-    rename_map = {
-        cols[0]: "uf",
-        cols[1]: "tipo_crime",
-        cols[2]: "ano",
-        cols[3]: "mes",
-        cols[4]: "sexo",
-        cols[5]: "vitimas",
-    }
-    df = df.rename(columns=rename_map)
-
-    df = df[df["uf"].str.strip().str.upper() == "PARANÁ"].copy()
-
-    df["mes_num"] = df["mes"].str.strip().str.lower().map(MES_PT)
-    df["ano"] = pd.to_numeric(df["ano"], errors="coerce").astype("Int64")
-    df["vitimas"] = pd.to_numeric(df["vitimas"], errors="coerce").fillna(0).astype(int)
-    df = df.dropna(subset=["ano", "mes_num"])
-    df["mes_num"] = df["mes_num"].astype(int)
-
-    logger.info(
-        "%d rows, %d crime types, sexos: %s",
-        len(df), df["tipo_crime"].nunique(),
-        sorted(df["sexo"].unique()),
-    )
-    return df
+    df = vde[vde["evento"].isin(EVENTOS_VITIMA_SEXO)]
+    df = df.groupby(["evento", "ano", "mes"], as_index=False)[list(SEXO_COLS)].sum()
+    df = df.melt(id_vars=["evento", "ano", "mes"], var_name="sexo", value_name="vitimas")
+    df["sexo"] = df["sexo"].map(SEXO_COLS)
+    df = df.rename(columns={"evento": "tipo_crime", "mes": "mes_num"})
+    return df.sort_values(["tipo_crime", "ano", "mes_num", "sexo"]).reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
@@ -437,7 +369,6 @@ def build_criminalidade(
             entry["populacao"] = populacao
         if taxa is not None:
             entry["taxa_por_100k"] = taxa
-        entry["populacao_fonte"] = pop_fonte
 
         records.append(entry)
     return records
@@ -532,8 +463,10 @@ def build_serie_historica(
         state_pop_by_year: dict[int, int] = {}
         for year in mensal["ano"].unique():
             total = 0
-            for cod, by_year in pop_lookup.items():
-                p = by_year.get(int(year))  # exact year only, no fallback
+            for cod in pop_lookup:
+                # 2022/2023 (Censo) não têm estimativa na tabela 6579:
+                # mesmo fallback de ano mais próximo usado nos municípios.
+                p = _get_population(pop_lookup, cod, int(year))
                 if p is not None:
                     total += p
             if total > 0:
@@ -687,12 +620,15 @@ def build_geo_map() -> list[dict]:
     GET https://servicodados.ibge.gov.br/api/v1/localidades/estados/41/municipios
     """
     logger.info("Fetching municipality -> mesoregion mapping from IBGE API ...")
-    url = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/41/municipios"
     try:
-        resp = requests.get(url, timeout=30)
+        resp = requests.get(IBGE_MUNICIPIOS_URL, timeout=30)
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:
+        cached = OUT_DIR / "geo_map.json"
+        if cached.exists():
+            logger.warning("IBGE API request failed (%s) - using cached %s", exc, cached.name)
+            return json.loads(cached.read_text(encoding="utf-8"))
         logger.error("IBGE API request failed: %s", exc)
         return []
 
@@ -715,33 +651,32 @@ def build_metadata(
     df_uf: pd.DataFrame,
     pop_fonte: str,
 ) -> dict:
-    """Dataset metadata summary."""
+    """Dataset metadata summary, including how fresh the SINESP data is."""
     meta: dict[str, Any] = {
         "gerado_em": datetime.now().isoformat(timespec="seconds"),
         "populacao_fonte": pop_fonte,
         "fontes": {
             "sinesp_municipios": {
-                "arquivo": "indicadores_municipios.xlsx",
-                "sheet": "PR",
+                "arquivo": "vde_pr.csv (SINESP VDE / MJ)",
+                "evento": EVENTO_MUNICIPAL,
                 "periodo": "",
                 "municipios": 0,
                 "registros": 0,
-                "nota": "Apenas total de vítimas (sem detalhamento por tipo de crime)",
+                "nota": "Vítimas de homicídio doloso por município e mês (abrangência estadual)",
             },
             "sinesp_uf": {
-                "arquivo": "indicadores_uf.xlsx",
-                "sheet": "Ocorrências",
+                "arquivo": "vde_pr.csv (SINESP VDE / MJ)",
                 "periodo": "",
                 "tipos_crime": [],
                 "registros": 0,
-                "nota": "9 tipos de crime, nível estadual, mensal",
+                "nota": (
+                    "Total estadual mensal. Crimes contra a vida e estupros contam "
+                    "vítimas; crimes patrimoniais contam ocorrências."
+                ),
             },
             "atlas_violencia": {
                 "arquivo": "atlas_violencia.xlsx",
                 "nota": "Série longa IPEA",
-            },
-            "sesp_pr": {
-                "nota": "Relatórios PDF (criminal, mortes, drogas, trânsito) 2007-2025",
             },
             "ibge": {
                 "nota": "Estimativas populacionais por município (SIDRA tabela 6579)",
@@ -750,6 +685,11 @@ def build_metadata(
     }
 
     if not df_mun.empty:
+        ultimo = df_mun[["ano", "mes"]].drop_duplicates().sort_values(["ano", "mes"]).iloc[-1]
+        meses_por_ano = df_mun.groupby("ano")["mes"].nunique()
+        completos = meses_por_ano[meses_por_ano == 12].index
+        meta["ultimo_mes_disponivel"] = f"{int(ultimo['ano'])}-{int(ultimo['mes']):02d}"
+        meta["ultimo_ano_completo"] = int(completos.max()) if len(completos) else None
         meta["fontes"]["sinesp_municipios"]["periodo"] = (
             f"{int(df_mun['ano'].min())}-{int(df_mun['ano'].max())}"
         )
@@ -793,14 +733,20 @@ def main() -> None:
         logger.warning("No population data available - per-capita rates will be omitted")
 
     # Load raw data
+    logger.info("--- Loading SINESP VDE ---")
+    vde = load_vde()
+    geo_map = build_geo_map()
+    if not vde.empty and not geo_map:
+        raise RuntimeError("Sem lista de municípios do IBGE: impossível mapear códigos")
+
     logger.info("--- Loading municipal data ---")
-    df_mun = load_municipios()
+    df_mun = load_municipios(vde, geo_map)
 
     logger.info("--- Loading UF data ---")
-    df_uf = load_uf()
+    df_uf = load_uf(vde)
 
     logger.info("--- Loading UF victims by sex ---")
-    df_vit = load_uf_vitimas()
+    df_vit = load_uf_vitimas(vde)
 
     # Build outputs
     logger.info("--- Building output JSONs ---")
@@ -812,7 +758,7 @@ def main() -> None:
     _save_json(build_drogas(), "drogas.json")
     _save_json(build_serie_historica(df_mun, df_uf, pop_lookup), "serie_historica.json")
     _save_json(build_atlas_violencia(), "atlas_violencia.json")
-    _save_json(build_geo_map(), "geo_map.json")
+    _save_json(geo_map, "geo_map.json")
     _save_json(build_metadata(df_mun, df_uf, pop_fonte), "metadata.json")
 
     logger.info("=== Preprocessing complete ===")

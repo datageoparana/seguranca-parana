@@ -250,13 +250,13 @@ function App() {
             <div>
               <label className="filter-label">Ano inicial</label>
               <select value={filtros.anoInicio || ''} onChange={e => setFiltros({ anoInicio: Number(e.target.value) })} className="filter-select">
-                {anos.map(a => <option key={a} value={a}>{a}</option>)}
+                {anos.map(a => <option key={a} value={a}>{a > (metadata?.ultimo_ano_completo ?? Infinity) ? `${a} (parcial)` : a}</option>)}
               </select>
             </div>
             <div>
               <label className="filter-label">Ano final</label>
               <select value={filtros.anoFim || ''} onChange={e => setFiltros({ anoFim: Number(e.target.value) })} className="filter-select">
-                {anos.map(a => <option key={a} value={a}>{a}</option>)}
+                {anos.map(a => <option key={a} value={a}>{a > (metadata?.ultimo_ano_completo ?? Infinity) ? `${a} (parcial)` : a}</option>)}
               </select>
             </div>
             <div>
@@ -503,6 +503,9 @@ function App() {
               <p>Dados sensiveis. Numeros sujeitos a atualizacao pelas fontes originais.</p>
               {metadata?.gerado_em && (
                 <p>Dados atualizados em {String(metadata.gerado_em).slice(0, 10).split('-').reverse().join('/')}</p>
+              )}
+              {metadata?.ultimo_mes_disponivel && (
+                <p>SINESP até {String(metadata.ultimo_mes_disponivel).split('-').reverse().join('/')}</p>
               )}
             </div>
             <div className="flex gap-2">
