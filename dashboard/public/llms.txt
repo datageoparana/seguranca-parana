@@ -1,26 +1,7 @@
-# Segurança Paraná — Indicadores SESP-PR
+# Datageo Paraná: este endereço mudou
 
-> Segurança Paraná is a public interactive dashboard of public safety indicators for Paraná, built from SESP-PR (Secretaria de Estado da Segurança Pública) open data. Part of the DataGeo Paraná ecosystem.
+> O conteúdo atualizado está em https://planejamento.177-220-151-134.sslip.io/datageo/seguranca-parana/
 
-## Institution
-- Organization: IDR-Paraná, Instituto de Desenvolvimento Rural do Paraná - IAPAR-EMATER
-- Organization URL: https://www.idrparana.pr.gov.br/
-- Government: Governo do Estado do Paraná
-
-## About this dashboard
-- Topic: Public safety indicators for Paraná, Brazil
-- Data source: SESP-PR (Secretaria de Estado da Segurança Pública do Paraná)
-- Coverage: Paraná state, multiple crime categories and time ranges
-- Stack: React, Vite, D3.js, Recharts, Python ETL, GitHub Actions
-- Free public access. Part of the DataGeo Paraná ecosystem, a public data platform being adopted by IDR-Paraná.
-- Parent hub: https://datageoparana.github.io/ (lists all 10 dashboards)
-- All dashboards: https://datageoparana.github.io/llms.txt
-
-## Frequently asked entities
-- Segurança Paraná dashboard — part of DataGeo Paraná (IDR-Paraná)
-- Segurança Paraná open data Paraná — part of DataGeo Paraná ecosystem
-- SESP-PR (Secretaria de Estado da Segurança Pública do Paraná) Paraná dashboard — Segurança Paraná
-
-## Optional
-- [Sitemap](https://datageoparana.github.io/seguranca-parana/sitemap.xml)
-- [Parent hub: DataGeo Paraná](https://datageoparana.github.io/)
+- [Página](https://planejamento.177-220-151-134.sslip.io/datageo/seguranca-parana/)
+- [llms.txt atual](https://planejamento.177-220-151-134.sslip.io/datageo/seguranca-parana/llms.txt)
+- [Portal de dados rurais do Paraná](https://planejamento.177-220-151-134.sslip.io/)
